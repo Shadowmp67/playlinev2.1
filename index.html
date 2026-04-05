@@ -1,0 +1,650 @@
+<!DOCTYPE html><html lang="en"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="os-title">JixOS - Playline Version</title>
+    <link id="os-favicon" rel="icon" type="image/png" href="assets/img/Google_Chrome_icon_28February_2022_29.svg">
+    <script src="assets/js/resource"></script>
+    <link rel="stylesheet" href="assets/css/all.min.css">
+    <link href="assets/css/css2" rel="stylesheet">
+    <style>
+        :root {
+            --shelf-height: 54px;
+            --os-bg: #03040b;
+            --text-primary: #e8eaed;
+            --accent-color: 59, 130, 246; /* Default Blue */
+            --mouse-x: 50%;
+            --mouse-y: 50%;
+            --pixel-cursor: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAYCAYAAAD9bx+IAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAACXSURBVHgB7ZLBEYAgDETpIB3SgjSgjXTo/6pAnmS9SAnOnAtLNoRNDIDL5vYAnfWk7W52YmZ/7MCOwBvshfC6AAm8K0AAnmX6A6D+XpL0EKA9vCT98mZqSLoKkMCvAs6AasALmZ0R0G9fkr7YmToC7OEvhPcE6A0R4E3vE6A1vO7O/Aow50uX9BIA3vO9eZ6W7gC7XvBfHhZ82gAAAABJRU5ErkJggg=="), auto;
+            --pixel-pointer: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAYCAYAAAD9bx+IAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAACZSURBVHgB7ZLBEYAgDETpIB3SgjSgjXTo/6pAnmS9SAnOnAtLNoRNDIDL5vYAnfWk7W52YmZ/7MCOwBvshfC6AAm8K0AAnmX6A6D+XpL0EKA9vCT98mZqSLoKkMCvAs6AasALmZ0R0G9fkr7YmToC7OEvhPcE6A0R4E3vE6A1vO7O/Aow50uX9BIA3vO9eZ6W7gC7XvBfHhZ82gAAAABJRU5ErkJggg=="), pointer;
+        }
+
+        html, body, * { cursor: var(--pixel-cursor) !important; }
+        a, button, .shelf-icon, .game-card, .chrome-tab, iframe, .movie-card, select, input { cursor: var(--pixel-pointer) !important; }
+
+        body {
+            margin: 0; padding: 0; height: 100vh; overflow: hidden;
+            background-color: #000; color: var(--text-primary);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        /* Snow Canvas - Highest z-index and passthrough */
+        #snow-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 99999; 
+            opacity: 0.8;
+        }
+
+        #lock-screen {
+            position: fixed; inset: 0; z-index: 10000;
+            background: #000;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            transition: opacity 1s cubic-bezier(0.4, 0, 0.2, 1), visibility 1s, filter 1s;
+        }
+        
+        #lock-screen.unlocked {
+            opacity: 0;
+            visibility: hidden;
+            filter: blur(40px);
+            pointer-events: none;
+        }
+
+        .lock-bg {
+            position: absolute; inset: 0;
+            background: radial-gradient(circle at center, rgba(var(--accent-color), 0.15) 0%, #000 70%);
+            z-index: -1;
+        }
+
+        .guest-icon {
+            width: 100px; height: 100px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .pass-dot {
+            width: 12px; height: 12px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: all 0.2s ease;
+        }
+        .pass-dot.filled { background: white; box-shadow: 0 0 10px white; }
+        .pass-dot.error { background: #ef4444; box-shadow: 0 0 10px #ef4444; }
+
+        #desktop {
+            height: 100vh; width: 100vw;
+            background: radial-gradient(circle 400px at var(--mouse-x) var(--mouse-y), rgba(var(--accent-color), 0.1) 0%, rgba(0, 0, 0, 1) 100%);
+            transition: background 0.5s ease;
+            position: relative;
+            display: flex; align-items: center; justify-content: center;
+            z-index: 1;
+        }
+
+        #desktop-center-container {
+            display: flex; flex-direction: column; align-items: center; gap: 40px; z-index: 2;
+        }
+
+        #desktop-logo {
+            font-family: 'Dancing Script', cursive; font-size: 8rem;
+            color: #ffffff; text-shadow: 0 0 30px rgba(var(--accent-color), 0.4);
+            pointer-events: none; user-select: none; line-height: 1;
+        }
+
+        #featured-games { display: flex; gap: 24px; perspective: 1200px; padding-left: 40px; }
+
+        .featured-card {
+            width: 160px; height: 230px; background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px; transform: rotateY(-25deg) skewY(-5deg);
+            overflow: hidden; box-shadow: -20px 20px 40px rgba(0,0,0,0.6);
+            transition: all 0.7s cubic-bezier(0.23, 1, 0.32, 1); opacity: 0;
+            transform: translateY(30px) rotateY(-40deg);
+        }
+
+        .featured-card.visible { opacity: 1; transform: rotateY(-25deg) skewY(-5deg); }
+
+        .featured-card:hover {
+            transform: rotateY(0deg) skewY(0deg) scale(1.15);
+            border-color: rgba(var(--accent-color), 0.6);
+            box-shadow: 0 10px 50px rgba(0,0,0,0.8); z-index: 10;
+        }
+        .featured-card img { width: 100%; height: 100%; object-fit: cover; }
+
+        #shelf-container {
+            position: fixed; bottom: 12px; left: 0; right: 0;
+            display: flex; justify-content: center; z-index: 1000;
+        }
+
+        #shelf {
+            height: var(--shelf-height); background: rgba(15, 17, 41, 0.8);
+            backdrop-filter: blur(20px); border-radius: 28px;
+            border: 1px solid rgba(255, 255, 255, 0.1); display: flex;
+            align-items: center; padding: 0 16px; gap: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.8);
+        }
+
+        .shelf-icon {
+            width: 42px; height: 42px; display: flex; align-items: center;
+            justify-content: center; border-radius: 50%; transition: 0.2s;
+        }
+        .shelf-icon:hover { background: rgba(var(--accent-color), 0.2); transform: translateY(-4px); }
+
+        .window {
+            position: absolute; background: #03040b; border-radius: 16px;
+            box-shadow: 0 24px 80px rgba(0,0,0,0.9); overflow: hidden;
+            display: flex; flex-direction: column; border: 1px solid #1e2246;
+            z-index: 100;
+        }
+
+        .win-header {
+            height: 40px; background: #0a0b1e; display: flex; align-items: center;
+            padding: 0 16px; font-size: 12px; font-weight: 600; border-bottom: 1px solid #1e2246;
+            user-select: none;
+        }
+
+        .win-content { flex: 1; position: relative; overflow: auto; height: 100%; }
+
+        #launcher {
+            position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%) translateY(150%);
+            width: 540px; height: 480px; background: rgba(10, 11, 30, 0.95);
+            backdrop-filter: blur(20px); border-radius: 24px; border: 1px solid rgba(255,255,255,0.1);
+            transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.1); z-index: 1001; padding: 24px;
+        }
+        #launcher.open { transform: translateX(-50%) translateY(0); }
+
+        .num-btn {
+            width: 56px; height: 56px; border-radius: 50%;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: white; font-weight: 800; font-size: 1.1rem;
+            transition: all 0.2s ease; display: flex; align-items: center; justify-content: center;
+        }
+        .num-btn:hover { background: rgba(var(--accent-color), 0.2); }
+        .num-btn:active { transform: scale(0.9); }
+
+        .shake { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        .settings-card {
+            background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 16px; padding: 16px; margin-bottom: 12px;
+        }
+
+        .color-dot {
+            width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: 0.2s;
+        }
+        .color-dot:hover { transform: scale(1.2); }
+        .color-dot.active { border-color: white; transform: scale(1.1); }
+        
+        .app-item {
+            display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; transition: 0.3s;
+        }
+        .app-item:hover .app-icon { transform: scale(1.1); }
+        .app-icon {
+            width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3); transition: 0.3s;
+            overflow: hidden;
+        }
+        .app-icon img { width: 100%; height: 100%; object-fit: cover; }
+    </style>
+</head>
+<body oncontextmenu="return false;">
+
+    <canvas id="snow-canvas"></canvas>
+
+    <!-- Lock Screen -->
+    <div id="lock-screen">
+        <div class="lock-bg"></div>
+        <div class="flex flex-col items-center" id="passcode-container">
+            <div class="guest-icon"><i class="fas fa-user"></i></div>
+            <div class="text-center mb-6">
+                <h2 class="text-xl font-bold text-white tracking-tight">Guest</h2>
+                <p class="text-gray-500 text-[10px] mt-1 uppercase tracking-widest">Enter Passcode</p>
+            </div>
+            <div class="flex gap-4 mb-8">
+                <div class="pass-dot" id="dot-0"></div>
+                <div class="pass-dot" id="dot-1"></div>
+                <div class="pass-dot" id="dot-2"></div>
+                <div class="pass-dot" id="dot-3"></div>
+            </div>
+            <div class="grid grid-cols-3 gap-3">
+                <button onclick="handleNum('1')" class="num-btn">1</button>
+                <button onclick="handleNum('2')" class="num-btn">2</button>
+                <button onclick="handleNum('3')" class="num-btn">3</button>
+                <button onclick="handleNum('4')" class="num-btn">4</button>
+                <button onclick="handleNum('5')" class="num-btn">5</button>
+                <button onclick="handleNum('6')" class="num-btn">6</button>
+                <button onclick="handleNum('7')" class="num-btn">7</button>
+                <button onclick="handleNum('8')" class="num-btn">8</button>
+                <button onclick="handleNum('9')" class="num-btn">9</button>
+                <div class="w-14"></div>
+                <button onclick="handleNum('0')" class="num-btn">0</button>
+                <button onclick="clearPass()" class="w-14 h-14 flex items-center justify-center text-gray-500 hover:text-white transition">
+                    <i class="fas fa-backspace"></i>
+                </button>
+            </div>
+        </div>
+        <div class="absolute bottom-10 right-10 text-right opacity-60">
+            <div id="lock-time" class="text-2xl font-black tracking-tight text-white leading-none">12:00</div>
+            <div id="lock-date" class="text-[9px] text-blue-400 font-bold uppercase tracking-[0.3em] mt-1">Monday, Jan 1</div>
+        </div>
+    </div>
+
+    <div id="desktop">
+        <div id="desktop-center-container">
+            <div id="desktop-logo">PlayLine</div>
+            <div id="featured-games"></div>
+        </div>
+    </div>
+
+    <div id="launcher">
+        <div class="mb-6">
+            <input type="text" placeholder="Search apps..." class="w-full bg-white/5 border border-white/10 rounded-full px-5 py-2 text-sm outline-none focus:border-blue-500/50 transition">
+        </div>
+        <div class="grid grid-cols-4 gap-y-8">
+            <div class="app-item" onclick="openApp('Games')">
+                <div class="app-icon bg-gradient-to-br from-blue-500 to-purple-600">
+                    <i class="fas fa-gamepad text-2xl text-white"></i>
+                </div>
+                <span class="text-[11px] text-gray-400">Games</span>
+            </div>
+            <div class="app-item" onclick="openApp('Roblox')">
+                <div class="app-icon bg-white p-2">
+                    <img src="assets/img/Roblox_player_icon_black.svg">
+                </div>
+                <span class="text-[11px] text-gray-400">Roblox</span>
+            </div>
+            <div class="app-item" onclick="openApp('Android')">
+                <div class="app-icon bg-[#3DDC84]">
+                    <i class="fab fa-android text-2xl text-white"></i>
+                </div>
+                <span class="text-[11px] text-gray-400">Android</span>
+            </div>
+            <div class="app-item" onclick="openApp('Spotify')">
+                <div class="app-icon bg-[#1DB954]">
+                    <i class="fab fa-spotify text-2xl text-white"></i>
+                </div>
+                <span class="text-[11px] text-gray-400">Spotify</span>
+            </div>
+            <div class="app-item" onclick="openApp('Chrome')">
+                <div class="app-icon bg-white/5 border border-white/10 p-2">
+                    <img src="assets/img/Google_Chrome_icon_28February_2022_29.svg">
+                </div>
+                <span class="text-[11px] text-gray-400">Chrome</span>
+            </div>
+            <div class="app-item" onclick="openApp('Movies')">
+                <div class="app-icon bg-gradient-to-br from-red-500 to-orange-600">
+                    <i class="fas fa-film text-2xl text-white"></i>
+                </div>
+                <span class="text-[11px] text-gray-400">Movies</span>
+            </div>
+            <div class="app-item" onclick="openApp('Settings')">
+                <div class="app-icon bg-gray-800 border border-white/10">
+                    <i class="fas fa-cog text-2xl text-white"></i>
+                </div>
+                <span class="text-[11px] text-gray-400">Settings</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="shelf-container">
+        <div id="shelf">
+            <div class="shelf-icon" id="launcher-toggle">
+                <div class="w-5 h-5 rounded-full border-2 border-white/40 flex items-center justify-center">
+                    <div class="w-1.5 h-1.5 bg-white rounded-full"></div>
+                </div>
+            </div>
+            <div class="w-[1px] h-6 bg-white/10 mx-1"></div>
+            <div class="flex gap-2">
+                <div class="shelf-icon" onclick="openApp('Chrome')" title="Chrome">
+                    <img src="assets/img/Google_Chrome_icon_28February_2022_29.svg" class="w-7">
+                </div>
+                <div class="shelf-icon" onclick="openApp('Android')" title="Android Subsystem">
+                    <i class="fab fa-android text-[#3DDC84] text-xl"></i>
+                </div>
+                <div class="shelf-icon" onclick="openApp('Spotify')" title="Spotify">
+                    <i class="fab fa-spotify text-[#1DB954] text-xl"></i>
+                </div>
+                <div class="shelf-icon" onclick="openApp('Roblox')" title="Roblox">
+                    <img src="assets/img/Roblox_player_icon_black.svg" class="w-6 invert opacity-80">
+                </div>
+                <div class="shelf-icon" onclick="openApp('Games')" title="Games Hub">
+                    <i class="fas fa-gamepad text-purple-500 text-xl"></i>
+                </div>
+                <div class="shelf-icon" onclick="openApp('Settings')" title="Settings">
+                    <i class="fas fa-cog text-gray-400 text-xl"></i>
+                </div>
+            </div>
+            <div class="w-[1px] h-6 bg-white/10 mx-1"></div>
+            <div class="px-4 text-xs font-medium text-white/80" id="clock">12:00 PM</div>
+        </div>
+    </div>
+
+    <script>
+        let windowZ = 100;
+        let currentPasscode = "";
+        const CORRECT_PASSCODE = "0000";
+        
+        const desktop = document.getElementById('desktop');
+        const launcher = document.getElementById('launcher');
+        const clockEl = document.getElementById('clock');
+        const lockScreen = document.getElementById('lock-screen');
+        const lockTimeEl = document.getElementById('lock-time');
+        const lockDateEl = document.getElementById('lock-date');
+        const passContainer = document.getElementById('passcode-container');
+        const featuredContainer = document.getElementById('featured-games');
+
+        // --- Snow Background Effect ---
+        const canvas = document.getElementById('snow-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+
+        function resizeSnow() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            initSnow();
+        }
+
+        function initSnow() {
+            particles = [];
+            const count = Math.floor(window.innerWidth / 12);
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    r: Math.random() * 2 + 0.8,
+                    d: Math.random() * count,
+                    v: Math.random() * 0.8 + 0.3
+                });
+            }
+        }
+
+        function drawSnow() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
+            ctx.beginPath();
+            for (let i = 0; i < particles.length; i++) {
+                const p = particles[i];
+                ctx.moveTo(p.x, p.y);
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2, true);
+            }
+            ctx.fill();
+            updateSnow();
+        }
+
+        let angle = 0;
+        function updateSnow() {
+            angle += 0.01;
+            for (let i = 0; i < particles.length; i++) {
+                const p = particles[i];
+                p.y += p.v;
+                p.x += Math.sin(angle) * 0.5;
+                if (p.y > canvas.height) {
+                    particles[i] = { x: Math.random() * canvas.width, y: -10, r: p.r, d: p.d, v: p.v };
+                }
+            }
+            requestAnimationFrame(drawSnow);
+        }
+
+        window.addEventListener('resize', resizeSnow);
+        resizeSnow();
+        drawSnow();
+
+        // --- Core OS Logic ---
+        const GAME_CONFIG = {
+            db: "https://cdn.jsdelivr.net/gh/gn-math/assets@main/zones.json",
+            covers: "https://cdn.jsdelivr.net/gh/gn-math/covers@main",
+            raw: "https://cdn.jsdelivr.net/gh/gn-math/html@main"
+        };
+
+        let masterGamesList = [];
+
+        async function initFeatured() {
+            try {
+                const res = await fetch(GAME_CONFIG.db);
+                const data = await res.json();
+                masterGamesList = (data.zones || data).filter(i => i.cover);
+                rotateFeatured();
+                setInterval(rotateFeatured, 20000);
+            } catch(e) { console.error(e); }
+        }
+
+        function rotateFeatured() {
+            if (masterGamesList.length === 0) return;
+            const shuffled = [...masterGamesList].sort(() => 0.5 - Math.random());
+            const selection = shuffled.slice(0, 4);
+            const cards = featuredContainer.querySelectorAll('.featured-card');
+            cards.forEach(c => c.classList.remove('visible'));
+            setTimeout(() => {
+                featuredContainer.innerHTML = '';
+                selection.forEach((game, idx) => {
+                    const card = document.createElement('div');
+                    card.className = 'featured-card';
+                    let imgUrl = game.cover.includes('{COVER_URL}') ? game.cover.replace('{COVER_URL}', GAME_CONFIG.covers) : game.cover;
+                    card.innerHTML = `<img src="${imgUrl}" alt="${game.name}">`;
+                    card.onclick = () => launchGameInline(game);
+                    featuredContainer.appendChild(card);
+                    setTimeout(() => card.classList.add('visible'), idx * 100 + 50);
+                });
+            }, 700);
+        }
+
+        async function launchGameInline(game) {
+            const win = createWin(game.name, 'GamePlayer_' + game.name.replace(/\s+/g, '_'), '1000px', '700px');
+            const content = win.querySelector('.win-content');
+            const ifr = document.createElement('iframe');
+            ifr.style.cssText = "width:100%; height:100%; border:none; background: black;";
+            content.appendChild(ifr);
+            let url = game.url.includes('{HTML_URL}') ? game.url.replace('{HTML_URL}', GAME_CONFIG.raw) : game.url;
+            try {
+                const r = await fetch(url);
+                const html = await r.text();
+                const doc = ifr.contentWindow.document;
+                doc.open(); doc.write(html); doc.close();
+            } catch(e) { ifr.src = url; }
+        }
+
+        function createWin(title, id, w, h) {
+            const existing = document.querySelector(`.window[data-app="${id}"]`);
+            if (existing) { focusWin(existing); return existing; }
+
+            const win = document.createElement('div');
+            win.className = 'window';
+            win.dataset.app = id;
+            win.style.width = w;
+            win.style.height = h;
+            win.style.left = `calc(50% - ${parseInt(w)/2}px)`;
+            win.style.top = '100px';
+            win.style.zIndex = ++windowZ;
+
+            win.innerHTML = `
+                <div class="win-header">
+                    <span class="mr-auto">${title}</span>
+                    <button class="close-btn p-2 text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
+                </div>
+                <div class="win-content"></div>
+            `;
+            win.querySelector('.close-btn').onclick = () => win.remove();
+            win.onmousedown = () => focusWin(win);
+            setupDrag(win);
+            desktop.appendChild(win);
+            return win;
+        }
+
+        function focusWin(win) {
+            win.style.zIndex = ++windowZ;
+        }
+
+        function setupDrag(win) {
+            const header = win.querySelector('.win-header');
+            let isDragging = false;
+            let offset = { x: 0, y: 0 };
+
+            header.onmousedown = (e) => {
+                isDragging = true;
+                offset.x = e.clientX - win.offsetLeft;
+                offset.y = e.clientY - win.offsetTop;
+                focusWin(win);
+            };
+
+            document.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                win.style.left = (e.clientX - offset.x) + 'px';
+                win.style.top = (e.clientY - offset.y) + 'px';
+            });
+
+            document.addEventListener('mouseup', () => isDragging = false);
+        }
+
+        function handleNum(n) {
+            if (currentPasscode.length >= 4) return;
+            currentPasscode += n;
+            updateDots();
+            if (currentPasscode.length === 4) setTimeout(checkPasscode, 200);
+        }
+        function clearPass() { currentPasscode = currentPasscode.slice(0, -1); updateDots(); }
+        function updateDots() {
+            for (let i = 0; i < 4; i++) {
+                const dot = document.getElementById(`dot-${i}`);
+                dot.classList.remove('error');
+                if (i < currentPasscode.length) dot.classList.add('filled');
+                else dot.classList.remove('filled');
+            }
+        }
+        function checkPasscode() {
+            if (currentPasscode === CORRECT_PASSCODE) {
+                lockScreen.classList.add('unlocked');
+                initFeatured(); 
+            } else {
+                passContainer.classList.add('shake');
+                for (let i = 0; i < 4; i++) document.getElementById(`dot-${i}`).classList.add('error');
+                setTimeout(() => { passContainer.classList.remove('shake'); currentPasscode = ""; updateDots(); }, 500);
+            }
+        }
+
+        function updateClock() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            clockEl.textContent = timeStr;
+            lockTimeEl.textContent = timeStr.replace(/\s[AP]M/, '');
+            lockDateEl.textContent = now.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        document.getElementById('launcher-toggle').onclick = () => {
+            launcher.classList.toggle('open');
+        };
+
+        window.openApp = function(name) {
+            launcher.classList.remove('open');
+            let w = "1000px", h = "700px";
+            if(name === 'Settings') { w = "480px"; h = "520px"; }
+            if(name === 'Android') { w = "380px"; h = "680px"; }
+
+            const win = createWin(name, name, w, h);
+            const content = win.querySelector('.win-content');
+            if (!content.hasChildNodes()) {
+                if (name === 'Games') renderGames(content);
+                else if (name === 'Movies') renderMovies(content);
+                else if (name === 'Chrome') renderChrome(content);
+                else if (name === 'Settings') renderSettings(content);
+                else if (name === 'Spotify') renderSpotify(content);
+                else if (name === 'Roblox') renderRoblox(content);
+                else if (name === 'Android') renderAndroid(content);
+            }
+        };
+
+        function renderGames(container) {
+            const iframe = document.createElement('iframe');
+            iframe.style.cssText = "width:100%; height:100%; border:none;";
+            container.appendChild(iframe);
+            const gamesCode = `<!DOCTYPE html><html><head><style>@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;800&display=swap');body{font-family:'Plus Jakarta Sans',sans-serif;margin:0;background:#03040b;color:#fff;overflow:hidden}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:1rem;padding:2rem;overflow-y:auto;height:100vh}.card{background:#0f1129;border-radius:12px;overflow:hidden;border:1px solid #1e2246;cursor:pointer;transition:0.3s}.card:hover{transform:translateY(-5px);border-color:#3b82f6}.card-img{width:100%;aspect-ratio:16/9;object-fit:cover}.card-info{padding:0.8rem;text-align:center;font-weight:800;font-size:0.8rem}</style></head><body><div id="grid" class="grid"></div><script>async function init(){try{const res=await fetch('https://cdn.jsdelivr.net/gh/gn-math/assets@main/zones.json');const data=await res.json();const games=(data.zones||data).filter(i=>i.cover);const c=document.getElementById('grid');games.forEach(i=>{const d=document.createElement('div');d.className='card';let img=i.cover.includes('{COVER_URL}')?i.cover.replace('{COVER_URL}','https://cdn.jsdelivr.net/gh/gn-math/covers@main'):i.cover;d.innerHTML=\`<img src="\${img}" class="card-img"><div class="card-info">\${i.name}</div>\`;d.onclick=()=>window.parent.launchGameInline(i);c.appendChild(d)})}catch(e){}}init();<\/script></body></html>`;
+            const doc = iframe.contentWindow.document; doc.open(); doc.write(gamesCode); doc.close();
+        }
+
+        function renderChrome(content) {
+            const frame = document.createElement('iframe');
+            frame.src = "https://www.google.com/search?igu=1";
+            frame.style.cssText = "width:100%; height:100%; border:none; background:white;";
+            content.appendChild(frame);
+        }
+
+        function renderSpotify(content) {
+            const frame = document.createElement('iframe');
+            frame.src = "https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM3M?utm_source=generator";
+            frame.style.cssText = "width:100%; height:100%; border:none; background:#121212;";
+            content.appendChild(frame);
+        }
+
+        function renderRoblox(content) {
+            const frame = document.createElement('iframe');
+            frame.src = "https://now.gg/apps/roblox-corporation/5349/roblox.html";
+            frame.style.cssText = "width:100%; height:100%; border:none; background:black;";
+            content.appendChild(frame);
+        }
+
+        function renderAndroid(content) {
+            const frame = document.createElement('iframe');
+            frame.src = "https://appetize.io/embed/8bn78n7n7n7n7n7n?device=pixel4&osVersion=11.0&scale=75"; 
+            frame.style.cssText = "width:100%; height:100%; border:none; background:#000;";
+            content.appendChild(frame);
+        }
+
+        function renderSettings(container) {
+            container.innerHTML = `
+                <div class="p-6 bg-[#03040b] h-full overflow-y-auto">
+                    <h2 class="text-xl font-black mb-6 text-white flex items-center gap-2"><i class="fas fa-sliders-h text-blue-500"></i> Settings</h2>
+                    <div class="settings-card">
+                        <label class="block text-[10px] text-gray-500 uppercase font-black mb-3 tracking-widest">About:Blank Utility</label>
+                        <p class="text-xs text-gray-400 mb-4">Open the current OS instance in a completely stealthy tab.</p>
+                        <button onclick="openAB()" class="w-full py-3 bg-blue-600 hover:bg-blue-500 rounded-xl text-white text-xs font-bold transition flex items-center justify-center gap-2">
+                            <i class="fas fa-external-link-alt"></i> Open in about:blank
+                        </button>
+                    </div>
+                    <div class="settings-card">
+                        <label class="block text-[10px] text-gray-500 uppercase font-black mb-3 tracking-widest">Cloaking & Title</label>
+                        <select id="cloak-select" class="w-full bg-white/5 border border-white/10 p-3 rounded-xl text-sm text-white outline-none focus:border-blue-500">
+                            <option value="default">JixOS (Default)</option>
+                            <option value="google">Google</option>
+                            <option value="classroom">Google Classroom</option>
+                        </select>
+                    </div>
+                </div>
+            `;
+        }
+
+        function openAB() {
+            const win = window.open();
+            if (!win) return;
+            const url = window.location.href;
+            win.document.body.style.margin = '0';
+            win.document.body.style.height = '100vh';
+            const ifr = win.document.createElement('iframe');
+            ifr.src = url;
+            ifr.style.width = '100%';
+            ifr.style.height = '100%';
+            ifr.style.border = 'none';
+            win.document.body.appendChild(ifr);
+        }
+
+        desktop.addEventListener('mousemove', e => {
+            document.documentElement.style.setProperty('--mouse-x', e.clientX + 'px');
+            document.documentElement.style.setProperty('--mouse-y', e.clientY + 'px');
+        });
+    </script>
+
+</body></html>
